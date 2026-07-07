@@ -1,0 +1,49 @@
+# ============================================================
+# FINANCIAL CHATBOT — REQUIREMENTS
+# Python 3.10+ required
+# ============================================================
+
+# --- LangChain ---
+langchain==0.3.7
+langchain-community==0.3.7
+langchain-core==0.3.15
+langchain-groq==0.2.1
+langchain-ollama==0.2.1
+
+# --- PDF Processing ---
+pdfplumber==0.11.4
+pypdf==5.1.0
+
+# --- Embeddings + Reranking ---
+sentence-transformers==3.3.1
+
+# --- Vector Stores ---
+qdrant-client==1.12.1
+chromadb==0.5.20
+faiss-cpu==1.9.0
+
+# --- BM25 ---
+rank-bm25==0.2.2
+
+# --- Synthetic PDF Generation ---
+reportlab==4.2.5
+
+# --- Environment ---
+python-dotenv==1.0.1
+
+# --- Validation ---
+pydantic==2.10.1
+
+# --- UI ---
+streamlit==1.40.1
+
+# --- Logging ---
+structlog==24.4.0
+
+# --- Groq ---
+groq==0.13.0
+
+# --- Utilities ---
+numpy==1.26.4
+pandas==2.2.3
+
