@@ -1,14 +1,13 @@
 # ============================================================
-# FINANCIAL CHATBOT — REQUIREMENTS
-# Python 3.10+ required
+# STREAMLIT CLOUD COMPATIBLE REQUIREMENTS
 # ============================================================
 
-# --- LangChain ---
+# --- LangChain (Ollama removed for cloud) ---
 langchain==0.3.7
 langchain-community==0.3.7
 langchain-core==0.3.15
 langchain-groq==0.2.1
-langchain-ollama==0.2.1
+langchain-text-splitters==0.3.2
 
 # --- PDF Processing ---
 pdfplumber==0.11.4
@@ -46,4 +45,7 @@ groq==0.13.0
 # --- Utilities ---
 numpy==1.26.4
 pandas==2.2.3
+
+# --- HTTP Requests ---
+requests==2.32.3
 
