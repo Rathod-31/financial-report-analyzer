@@ -1,11 +1,11 @@
 # ============================================================
-# STREAMLIT CLOUD COMPATIBLE REQUIREMENTS
+# STREAMLIT CLOUD COMPATIBLE REQUIREMENTS (FIXED)
 # ============================================================
 
-# --- LangChain (Ollama removed for cloud) ---
+# --- LangChain (versions synchronized) ---
 langchain==0.3.7
 langchain-community==0.3.7
-langchain-core==0.3.15
+langchain-core==0.3.19
 langchain-groq==0.2.1
 langchain-text-splitters==0.3.2
 
