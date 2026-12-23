@@ -10,7 +10,7 @@ import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from app.session_engine import MAX_DOCUMENTS, MAX_FILE_BYTES, MODELS, SessionAnalyzer, make_provider
+from app.session_engine import MAX_DOCUMENTS, MAX_FILE_BYTES, MODELS, SessionAnalyzer, make_provider, make_general_provider
 
 REPO = "https://github.com/Rathod-31/financial-report-analyzer"
 DEMO = ROOT / "data" / "retailplus_2023.pdf"
@@ -18,23 +18,22 @@ DEMO = ROOT / "data" / "retailplus_2023.pdf"
 st.set_page_config(page_title="Financial Report Analyzer", page_icon="📊", layout="wide", initial_sidebar_state="expanded")
 st.markdown("""
 <style>
-  .stApp { background: radial-gradient(ellipse at 10% 0%, #21183d 0%, #101326 48%, #0b1120 95%); color:#ecf0fc; }
+  .stApp { background: linear-gradient(135deg, #0A0A1F 0%, #1A0B2E 40%, #0A1128 100%); color:#ecf0fc; }
   [data-testid="stHeader"] { background: transparent; }
-  [data-testid="stSidebar"] { background:#111827; border-right:1px solid #293346; }
+  [data-testid="stSidebar"] { background:linear-gradient(180deg,#101027,#16102d); border-right:1px solid #302447; }
   .block-container { padding-top:2.5rem; max-width:1200px; }
-  .hero { padding: 3rem 2.2rem; border: 1px solid #444073; border-radius: 22px;
-    background:linear-gradient(125deg,#201a3d,#121d32); margin: 1.4rem 0; }
-  .hero h1 { font-size:clamp(2.4rem,5vw,4rem); line-height:1.13; letter-spacing:-0.045em; margin:0.4em 0;
-    color:#f7f5ff; }
-  .hero p { max-width:44rem;font-size:1.1rem;color:#b9c6df;line-height:1.65;margin:0; }
-  .kicker { color:#bca7ff; font-weight:700; letter-spacing:.08em; font-size:.76rem; }
-  .feature { height:100%; min-height:145px; background:#151e33; border:1px solid #33415b;
+  .hero { padding: 3.5rem 1.2rem 2.1rem; text-align:center; max-width:1100px; margin: 0 auto; }
+  .hero h1 { font-size:clamp(2.5rem,6vw,4.5rem); line-height:1.13; letter-spacing:-0.045em; margin:0.4em 0;
+    background:linear-gradient(135deg,#fff 0%,#A78BFA 40%,#EC4899 70%,#60A5FA 100%); background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .hero p { max-width:44rem;font-size:1.1rem;color:#b9c6df;line-height:1.65;margin:0 auto; }
+  .kicker { display:inline-block; border:1px solid #7455b1; background:#382352; border-radius:25px; padding:.5rem 1rem; color:#c5a7ff; font-weight:700; letter-spacing:.07em; font-size:.76rem; }
+  .feature { height:100%; min-height:145px; background:linear-gradient(135deg,#1c1c38,#19152e); border:1px solid #3c315a;
     border-radius:14px; padding:1.15rem 1.2rem; }
   .feature h3 { color:#eceaff; font-size:1rem; margin:0 0 .5rem; padding:0; }
   .feature p { color:#b8c5dd; font-size:.92rem; margin:0;line-height:1.5; }
-  [data-testid="stMetric"] { background:#151e33; border:1px solid #33415b; padding:1rem; border-radius:14px; }
+  [data-testid="stMetric"] { background:linear-gradient(135deg,#1c1c38,#19152e); border:1px solid #3c315a; padding:1rem; border-radius:14px; }
   [data-testid="stChatMessage"] { background:#151e33; border:1px solid #2e3a53; border-radius:16px; margin:0.5rem 0; }
-  .stButton button[kind="primary"] { background:#7951df; color:white; border:1px solid #9474f1; font-weight:650; }
+  .stButton button[kind="primary"] { background:linear-gradient(135deg,#8B5CF6,#6D28D9); color:white; border:1px solid #9474f1; font-weight:650; }
   .stButton button, [data-testid="stLinkButton"] a { border-radius:10px; }
   .subtle { color:#a8b6d0; font-size:.88rem; }
 </style>
@@ -73,6 +72,7 @@ if "analyzer" not in st.session_state:
     st.session_state.upload_epoch = 0
     st.session_state.flash = []
     st.session_state.selection = []
+    st.session_state.question_scope = "Auto"
 
 engine = st.session_state.analyzer
 api_key = setting("GROQ_API_KEY")
@@ -105,22 +105,21 @@ def landing():
     <div class="hero"><div class="kicker">DOCUMENT INTELLIGENCE · RETRIEVAL-AUGMENTED GENERATION</div>
       <h1>Turn financial reports<br>into meaningful insights.</h1>
       <p>Upload annual reports, retrieve their evidence, and ask natural-language questions.
-      Explore revenue, profitability and year-over-year performance with page-level citations.</p>
+      Analyze multiple reports, compare financial performance and ask general finance questions in one chat.</p>
     </div>
     """, unsafe_allow_html=True)
-    demo, own, detail = st.columns([1.35, 1.2, 2])
+    _, demo, own, _, = st.columns([1, 1.5, 1.5, 1])
     with demo:
         st.button("Try sample report", key="try_demo", type="primary", use_container_width=True, on_click=load_demo)
     with own:
-        st.button("Analyze your PDFs", key="open_analyzer", use_container_width=True, on_click=go_analysis)
-    with detail:
-        st.caption("No API key needed for the sample's exact table lookups and local evidence retrieval.")
+        st.button("Open chat workspace", key="open_analyzer", use_container_width=True, on_click=go_analysis)
+    st.caption("Ask general questions without documents, or upload multiple PDFs for cited report analysis.")
     st.subheader("Built for explainable analysis")
     cols = st.columns(3)
     features = [
-        ("01 · Hybrid search", "BM25 + vector similarity, fused to retrieve useful text and financial table rows."),
-        ("02 · Grounded figures", "Exact year-labelled table cells, deterministic comparisons and visible source pages."),
-        ("03 · Graceful fallback", "Optional Groq synthesis; transparent local evidence when AI is unavailable."),
+        ("Intelligent question routing", "General knowledge, document analysis and contextual follow-ups in one workspace."),
+        ("Multi-report comparison", "Compare companies, years, financial metrics and calculated ratios with cited source cells."),
+        ("Evidence-backed answers", "Hybrid retrieval, AI synthesis with verified evidence, and local fallback."),
     ]
     for col, (title, body) in zip(cols, features):
         with col:
@@ -133,7 +132,7 @@ def landing():
     with two:
         st.subheader("How it works")
         st.markdown("1. Load a synthetic demo or upload a text-based PDF.\n2. Search page-local text and structured table rows.\n3. Review exact values or relevant excerpts, including source pages.")
-    st.caption("Portfolio demo · Not investment advice · AI answers may be wrong; verify against original financial reports.")
+    st.caption("Portfolio demonstration · Verify AI output against original financial reports. No live market data.")
 
 
 def sidebar():
@@ -188,9 +187,9 @@ def sidebar():
                 st.rerun()
         st.divider()
         st.markdown("#### Answer settings")
-        st.caption("Exact lookups and local retrieval work without an API key.")
-        allow_ai = st.checkbox("Allow optional cloud AI synthesis", value=False, disabled=not bool(api_key),
-            help="If enabled, your question and relevant excerpts may be sent to Groq. Do not enable for confidential reports.")
+        allow_ai = st.radio("Answer engine", ["AI assistant", "Local only"], index=0 if api_key else 1,
+            horizontal=False, disabled=not bool(api_key), key="answer_engine") == "AI assistant" and bool(api_key)
+        st.caption("AI assistant sends submitted questions and relevant report excerpts to Groq. Uploading alone does not send excerpts to Groq. Select Local only before submitting confidential questions; avoid confidential PDFs on a public demo.")
         if not api_key:
             st.info("Cloud AI not configured. Local evidence mode is ready.")
         else:
@@ -206,7 +205,7 @@ def render_answer(answer, elapsed=None):
     if answer.mode == "Exact table lookup":
         st.markdown(answer.text.replace("$", r"\$"))
     else:
-        # Treat arbitrary retrieved/model text as text, not embedded media or HTML.
+        # Plain text protects against document/model-induced embedded media.
         st.text(answer.text)
     if answer.citations:
         with st.expander(f"Source evidence ({len(answer.citations)})", expanded=answer.mode == "Exact table lookup"):
@@ -227,22 +226,29 @@ def analyzer():
     metrics[0].metric("Reports", len(docs))
     metrics[1].metric("PDF pages", sum(d.pages for d in docs))
     metrics[2].metric("Indexed passages", sum(len(d.passages) for d in docs))
-    if not docs:
-        st.info("Load the sample report or upload a PDF from the sidebar to get started.")
-        st.button("Load RetailPlus sample", type="primary", on_click=load_demo)
-        return
-    selection = st.multiselect("Search within", list(engine.documents), key="selection")
-    if not selection:
-        st.warning("Select at least one report.")
-        return
-    st.markdown("#### Quick questions")
-    columns = st.columns(3)
-    examples = ["What was total revenue in 2023?", "What was net income in 2023?", "Compare revenue in 2022 vs 2023"]
-    question = None
-    for i, q in enumerate(examples):
+    scope = st.radio("Question source", ["Auto", "Reports", "General"], horizontal=True, key="question_scope",
+        help="Auto routes questions. Reports always uses selected PDFs; General never sends PDF content.")
+    selection=[]
+    if docs:
+        selection=st.multiselect("Search within", list(engine.documents), key="selection")
+        if not selection and scope=="Reports":
+            st.warning("Select one or more reports, or switch to General.")
+    else:
+        st.info("You can ask general questions now. Upload PDFs or load the sample for cited document analysis.")
+        st.button("Load RetailPlus sample", type="secondary", on_click=load_demo)
+    if allow_ai:
+        st.caption("AI mode: submitting sends your question to Groq. In report mode, only retrieved excerpts are included. General mode never receives uploaded PDF contents. Switch to Local only in the sidebar before asking if needed.")
+    else:
+        st.caption("Local mode: deterministic calculations and evidence retrieval; limited general reference answers.")
+    st.markdown("#### Suggested questions")
+    columns=st.columns(3)
+    examples = (["What was total revenue in 2023?", "What was net income in 2023?", "Compare revenue in 2022 vs 2023"] if docs and scope!="General"
+                else ["What is EBITDA?", "Explain working capital", "What is a balance sheet?"])
+    question=None
+    for i,q in enumerate(examples):
         with columns[i]:
-            if st.button(q, key=f"query_{i}", use_container_width=True):
-                question = q
+            if st.button(q,key=f"query_{i}",use_container_width=True):
+                question=q
     if st.session_state.messages:
         if st.button("Clear conversation"):
             st.session_state.messages = []
@@ -252,14 +258,14 @@ def analyzer():
             st.write(msg["question"])
         with st.chat_message("assistant"):
             render_answer(msg["answer"], msg["elapsed"])
-    entered = st.chat_input("Ask about your selected financial reports", max_chars=500)
+    entered = st.chat_input("Ask a general question or analyze your reports", max_chars=1000)
     question = entered or question
     if question:
         with st.chat_message("user"):
             st.write(question)
         with st.chat_message("assistant"):
             start = time.monotonic()
-            with st.spinner("Searching report evidence…"):
+            with st.spinner("Analyzing your question…"):
                 embedder = reranker = None
                 if use_semantic:
                     try:
@@ -267,7 +273,11 @@ def analyzer():
                     except Exception:
                         st.warning("Semantic models unavailable. Using local lexical + vector retrieval.")
                 provider = make_provider(api_key, models) if allow_ai else None
-                answer = engine.ask(question, selection, provider=provider, embedder=embedder, reranker=reranker)
+                general = make_general_provider(api_key, models) if allow_ai else None
+                history=[{"question":m["question"],"scope":getattr(m["answer"],"scope",""),"resolved_question":getattr(m["answer"],"resolved_question",""),"answer_text":m["answer"].text} for m in st.session_state.messages[-4:]]
+                answer = engine.ask(question, selection, provider=provider,
+                    general_provider=(lambda q: general(q,history)) if general else None,
+                    embedder=embedder, reranker=reranker, scope=scope, history=history)
             elapsed = time.monotonic() - start
             render_answer(answer, elapsed)
         st.session_state.messages.append({"question": question, "answer": answer, "elapsed": elapsed})
