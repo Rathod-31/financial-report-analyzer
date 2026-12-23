@@ -70,7 +70,7 @@ Verified with the included [synthetic RetailPlus FY2023 report](data/retailplus_
 - **PDF ingestion:** PDFPlumber text and table extraction, PyPDF text fallback, size and page limits, clear errors for unextractable files.
 - **Hybrid retrieval:** BM25 keyword ranking and local TF-IDF vector similarity with reciprocal rank fusion; balanced per-document ranking, query expansion, optional BGE embeddings and BGE cross-encoder reranking.
 - **Financial table intelligence:** Keep each row with its column headers, find exact year-specific values for multiple metrics and reports, preserve source units, compare and rank like-for-like figures, and calculate supported ratios, working capital and year-over-year changes using decimal arithmetic.
-- **Grounded AI:** Optional Groq models with failover, literal source-quote and numeric-token checks, and explicitly labelled retrieved-evidence fallback when cloud inference is disabled or unavailable.
+- **Grounded AI:** Optional Groq models with failover, source-ID and numeric-token checks against original passages, and explicitly labelled retrieved-evidence fallback when cloud inference is disabled or unavailable.
 - **Session isolation:** Each visitor has a separate document store and chat; uploaded report bytes are parsed in memory, not a global shared disk index. No application file logs containing report content or query previews.
 - **Professional UI:** Overview and chat views, general chat without PDF upload, Auto/Reports/General source controls, multi-report selection, suggestions, source excerpts and session reset.
 
@@ -105,7 +105,7 @@ Cloud AI is available in **AI assistant** mode when the server key is configured
 | Local retrieval | BM25 (rank-bm25), scikit-learn TF-IDF cosine similarity, reciprocal rank fusion |
 | Optional semantic retrieval | BAAI/bge-small-en-v1.5, in-process cosine similarity, BAAI/bge-reranker-base |
 | Optional LLM | Groq GPT-OSS 120B / GPT-OSS 20B; configurable model IDs |
-| Verification | Exact table cells, source quotes, citation IDs, numerical-token validation |
+| Verification | Exact table cells, original source passages, citation IDs, numerical-token validation |
 | Testing | Python unittest, Streamlit AppTest, GitHub Actions workflow |
 
 ## Local setup
@@ -167,7 +167,7 @@ The original persistent experimental modules are retained for local study; they 
 
 - Text-based PDFs only; image-only scans require OCR before upload. Reports with unusual table layouts, conflicting cells or missing units may require manual inspection.
 - Exact lookups support common financial metrics and explicitly year-labelled tables. Figures with conflicting units, absent periods, non-standard tables, or unsupported computations may be incomplete. Use Reports mode and select specific sources when intent is ambiguous. General AI is not a live market-data service.
-- Quote and numerical checks reduce unsupported output but cannot establish that every generated claim is correct. No zero-hallucination, accuracy or latency guarantee is made. Check the original report before using any figure.
+- Source-ID and numerical checks reduce unsupported output but cannot establish that every generated claim is correct. No zero-hallucination, accuracy or latency guarantee is made. Check the original report before using any figure.
 - Session-local storage is suitable for a portfolio demo, not a substitute for authentication or a regulated financial data platform. Avoid confidential documents, particularly when AI assistant mode is selected. Hosting and inference providers have their own data-handling policies.
 - This is document analysis software, not investment advice.
 

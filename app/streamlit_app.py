@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 import sys
 import time
@@ -202,10 +203,13 @@ def sidebar():
 
 def render_answer(answer, elapsed=None):
     st.caption(answer.mode + (f" · {elapsed:.2f}s" if elapsed is not None else ""))
-    if answer.mode == "Exact table lookup":
-        st.markdown(answer.text.replace("$", r"\$"))
+    if answer.mode == "Exact table lookup" or answer.mode.startswith(("General AI •","AI-assisted •")):
+        # Support useful Markdown, but escape square brackets and image markers
+        # so model/document text cannot render remote media or link markup.
+        safe=answer.text.replace(r"\$", "$").replace("$", r"\$")
+        safe=safe.replace("[",r"\[").replace("]",r"\]").replace("!",r"\!")
+        st.markdown(safe,unsafe_allow_html=False)
     else:
-        # Plain text protects against document/model-induced embedded media.
         st.text(answer.text)
     if answer.citations:
         with st.expander(f"Source evidence ({len(answer.citations)})", expanded=answer.mode == "Exact table lookup"):

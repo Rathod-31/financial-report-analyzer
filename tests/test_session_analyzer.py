@@ -252,6 +252,15 @@ class ProviderTests(unittest.TestCase):
         self.assertIsNone(validate_generated(self.raw(evidence=[{"id": 99, "quote": "Revenue in 2023 was $28,500 million."}]), self.passages))
         self.assertIsNone(validate_generated(self.raw(evidence=[{"id": 1, "quote": "Fabricated evidence text"}]), self.passages))
 
+    def test_id_only_protocol_uses_actual_evidence_and_validates_numbers(self):
+        raw=json.dumps({"answer":"Revenue and income were $28,500 and $850 million. [1, 2]","evidence":[1,2]})
+        result=validate_generated(raw,self.passages)
+        self.assertIsNotNone(result)
+        self.assertEqual(result.citations[0].excerpt,self.passages[0].text)
+        wrong=json.dumps({"answer":"Revenue was $99,999 million. [1]","evidence":[1]})
+        self.assertIsNone(validate_generated(wrong,self.passages))
+        wrong=json.dumps({"answer":"Revenue was $28,500 million. [2]","evidence":[2]})
+        self.assertIsNone(validate_generated(wrong,self.passages))
     def test_subset_citation_renumbering(self):
         raw = self.raw("Net income was $850 million. [2]", [{"id":2,"quote":"The stated net income was $850 million."}])
         a = validate_generated(raw, self.passages)
