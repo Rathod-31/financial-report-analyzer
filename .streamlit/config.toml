@@ -1,3 +1,4 @@
+# Financial Report Analyzer v1.2.1 release configuration.
 [theme]
 base = "dark"
 primaryColor = "#8B5CF6"

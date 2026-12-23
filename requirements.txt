@@ -1,4 +1,5 @@
 # Lightweight default runtime for Streamlit Community Cloud.
+# v1.2.1 — multi-report and citation-validated chat release.
 streamlit==1.40.1
 pdfplumber>=0.11.4,<0.12
 pypdf>=5.1,<7

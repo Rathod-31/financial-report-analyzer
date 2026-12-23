@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import re
 from pathlib import Path
 import sys
 import time
@@ -133,7 +132,7 @@ def landing():
     with two:
         st.subheader("How it works")
         st.markdown("1. Load a synthetic demo or upload a text-based PDF.\n2. Search page-local text and structured table rows.\n3. Review exact values or relevant excerpts, including source pages.")
-    st.caption("Portfolio demonstration · Verify AI output against original financial reports. No live market data.")
+    st.caption("Portfolio demonstration · Verify AI output against original financial reports. No live market data. · v1.2.1")
 
 
 def sidebar():
@@ -221,7 +220,7 @@ def render_answer(answer, elapsed=None):
 def analyzer():
     allow_ai, use_semantic = sidebar()
     st.title("Financial Report Analyzer")
-    st.caption("Research workspace / ask questions with traceable evidence")
+    st.caption("Research workspace / ask questions with traceable evidence · v1.2.1")
     for level, message in st.session_state.flash:
         getattr(st, level)(message)
     st.session_state.flash = []
