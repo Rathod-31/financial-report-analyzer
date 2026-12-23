@@ -6,7 +6,7 @@ import unittest
 from app.session_engine import (
     SessionAnalyzer, Citation, Document, Passage, Answer, Fact,
     extract_document, exact_lookup, validate_generated, make_provider,
-    MAX_CONTEXT, MAX_DOCUMENTS, MAX_FILE_BYTES,
+    MAX_CONTEXT, MAX_DOCUMENTS, MAX_FILE_BYTES, make_general_provider,
 )
 from generation.answer_generator import build_context_block, build_source_citations, AnswerGenerator
 
@@ -85,9 +85,12 @@ class SessionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.session.add("extra.pdf", PDF)
 
-    def test_ambiguous_reports_require_selection(self):
+    def test_multiple_reports_with_missing_cells(self):
         self.session.documents["another.pdf"] = Document("another.pdf", "x", [], [], 1, {"another"})
-        self.assertEqual(self.session.ask("Revenue in 2023").mode, "Clarification")
+        multi=self.session.ask("Revenue in 2023")
+        self.assertEqual(multi.mode,"Exact table lookup")
+        self.assertIn("another.pdf",multi.text)
+        self.assertIn("not found",multi.text)
         self.assertEqual(self.session.ask("Revenue in 2023", [DEMO.name]).mode, "Exact table lookup")
 
     def test_conflicting_numeric_facts(self):
@@ -121,6 +124,116 @@ class SessionTests(unittest.TestCase):
             def predict(self, pairs):
                 raise RuntimeError("simulated reranker outage")
         self.assertTrue(self.session.retrieve("risk factors", self.session.selected(None), EmbeddingStub(), BadReranker()))
+
+
+class RealMultiReportTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.session=SessionAnalyzer()
+        for name in ("retailplus_2023.pdf","techcorp_2023.pdf","pharma_inc_2023.pdf"):
+            p=ROOT/"data"/name
+            cls.session.add(name,p.read_bytes())
+    def test_multi_company_multi_metric(self):
+        a=self.session.ask("Compare revenue and net income for TechCorp and RetailPlus in 2023")
+        self.assertEqual(a.mode,"Exact table lookup")
+        for value in ("28,500","12,500","2,450","850"):
+            self.assertIn(value,a.text)
+        self.assertEqual({c.source for c in a.citations},{"retailplus_2023.pdf","techcorp_2023.pdf"})
+        self.assertIn("Absolute gap",a.text)
+    def test_highest_company(self):
+        a=self.session.ask("Which company had highest revenue in 2023?")
+        self.assertIn("descending",a.text)
+        self.assertIn("28,500",a.text)
+        self.assertEqual(len({c.source for c in a.citations}),3)
+    def test_company_possessive_and_derived_ratio(self):
+        a=self.session.ask("What was TechCorp's operating income in 2023?")
+        self.assertIn("3,562",a.text)
+        self.assertEqual({c.source for c in a.citations},{"techcorp_2023.pdf"})
+        a=self.session.ask("Calculate working capital and current ratio for TechCorp in 2023")
+        self.assertIn("4,160.00",a.text)
+        self.assertIn("2.28",a.text)
+        self.assertEqual({c.page for c in a.citations},{4})
+    def test_general_no_documents_and_isolation(self):
+        e=SessionAnalyzer()
+        called=[]
+        def general(q):
+            called.append(q)
+            return Answer("General answer","General AI",scope="General")
+        for engine in (e,self.session):
+            a=engine.ask("Explain working capital in simple words", general_provider=general,
+                        provider=lambda *a:self.fail("General question leaked to PDF provider"))
+            self.assertEqual(a.scope,"General")
+            self.assertFalse(a.citations)
+        self.assertEqual(len(called),2)
+        self.assertIn("current assets minus current liabilities",e.ask("Explain working capital").text)
+    def test_explicit_report_scope_and_general_override(self):
+        a=self.session.ask("What was the revenue in 2023?",scope="General",
+                           general_provider=lambda q:Answer("General only","General AI",scope="General"))
+        self.assertEqual(a.scope,"General")
+        self.assertEqual(self.session.ask("What was revenue in 2023?",[],scope="Reports").mode,"No documents")
+    def test_multi_report_narrative_context_balanced(self):
+        seen=[]
+        def provider(q,passages):
+            seen.extend(passages)
+            return Answer("Mock answer","AI-assisted • evidence checked",[Citation(passages[0].source,passages[0].page,passages[0].text)])
+        a=self.session.ask("Summarize each report",provider=provider)
+        self.assertEqual(a.mode,"AI-assisted • evidence checked")
+        self.assertEqual(len({p.source for p in seen}),3)
+        self.assertLessEqual(sum(len(p.source)+len(p.text)+80 for p in seen),MAX_CONTEXT)
+        a=self.session.ask("What were the major business challenges and future plans?",scope="Reports")
+        self.assertEqual(a.mode,"Evidence retrieval")
+        self.assertEqual(len({p.source for p in a.citations}),3)
+    def test_follow_up_inherits_year_metric_and_company(self):
+        a=self.session.ask("What was TechCorp revenue in 2023?")
+        self.assertIn("12,500",a.text)
+        h=[{"question":"What was TechCorp revenue in 2023?","scope":a.scope,"resolved_question":a.resolved_question}]
+        b=self.session.ask("And 2022?",history=h)
+        self.assertIn("10,800",b.text)
+        self.assertEqual({c.source for c in b.citations},{"techcorp_2023.pdf"})
+    def test_general_provider_never_receives_document_history(self):
+        seen=[]
+        def transport(model,messages):
+            seen.extend(messages)
+            return "EBITDA is a financial measure."
+        g=make_general_provider("dummy",("mock",),transport)
+        a=g("What is EBITDA?",[{"scope":"Reports","question":"SECRET DOCUMENT","answer_text":"PRIVATE"}])
+        self.assertEqual(a.scope,"General")
+        self.assertNotIn("SECRET DOCUMENT",str(seen))
+        self.assertNotIn("PRIVATE",str(seen))
+    def test_unsupported_company_still_declines(self):
+        a=self.session.ask("What was Apple's revenue in 2023?")
+        self.assertEqual(a.mode,"Insufficient evidence")
+        self.assertFalse(a.citations)
+
+
+class NovelPDFTests(unittest.TestCase):
+    def test_unseen_pdf_pair_with_custom_values_and_narrative(self):
+        from io import BytesIO
+        from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
+        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.lib import colors
+        def pdf(company, revenue, debt, narrative):
+            buf=BytesIO()
+            styles=getSampleStyleSheet()
+            t=Table([["Metric (USD million)","FY 2024","FY 2023"],
+                     ["Total Revenue",str(revenue),str(revenue-20)],
+                     ["Long-term Debt",str(debt),str(debt+10)]])
+            t.setStyle(TableStyle([("GRID",(0,0),(-1,-1),1,colors.black)]))
+            SimpleDocTemplate(buf).build([Paragraph(company,styles["Title"]),t,Paragraph(narrative,styles["BodyText"])])
+            return buf.getvalue()
+        e=SessionAnalyzer()
+        e.add("Orchid_2024.pdf",pdf("Orchid Manufacturing",310,25,"Orchid prioritizes battery recycling and supplier diversification to mitigate raw material scarcity."))
+        e.add("Juniper_2024.pdf",pdf("Juniper Distribution",470,55,"Juniper is expanding warehouse automation to reduce delivery lead times."))
+        a=e.ask("Compare revenue and long term debt in 2024 for Orchid and Juniper")
+        self.assertEqual(a.mode,"Exact table lookup")
+        for n in ("310","470","25","55"):
+            self.assertIn(n,a.text)
+        self.assertEqual({c.source for c in a.citations},{"Orchid_2024.pdf","Juniper_2024.pdf"})
+        b=e.ask("How does Orchid address raw material scarcity?",scope="Reports")
+        self.assertTrue(any("battery recycling" in c.excerpt for c in b.citations))
+        self.assertTrue(all(c.source=="Orchid_2024.pdf" for c in b.citations))
+        c=e.ask("What is the company's strategy?",scope="Auto")
+        self.assertNotIn("General",c.mode)
 
 
 class ProviderTests(unittest.TestCase):
@@ -193,6 +306,10 @@ class StreamlitSmoke(unittest.TestCase):
         b.button(key="open_analyzer").click().run()
         self.assertFalse(b.exception)
         self.assertEqual(b.metric[0].value, "0")
+        self.assertTrue(b.chat_input)
+        b.chat_input[0].set_value("Explain working capital").run()
+        self.assertFalse(b.exception)
+        self.assertTrue(any("current assets minus current liabilities" in t.value for t in b.text))
         a.button(key="remove_0").click().run()
         self.assertFalse(a.exception)
         self.assertEqual(a.metric[0].value, "0")
