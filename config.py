@@ -58,23 +58,19 @@ class Config:
     # -----------------------------------------------------------------------
     GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
     GROQ_MODEL_PRIMARY: str = os.getenv(
-        "GROQ_MODEL_PRIMARY", "llama-3.3-70b-versatile"
+        "GROQ_MODEL_PRIMARY", "openai/gpt-oss-120b"
     )
     GROQ_MODEL_FALLBACK1: str = os.getenv(
-        "GROQ_MODEL_FALLBACK1", "llama-3.1-8b-instant"
+        "GROQ_MODEL_FALLBACK1", "openai/gpt-oss-20b"
     )
     GROQ_MODEL_FALLBACK2: str = os.getenv(
-        "GROQ_MODEL_FALLBACK2", "gemma2-9b-it"
+        "GROQ_MODEL_FALLBACK2", ""
     )
 
     @property
     def GROQ_MODELS_IN_ORDER(self) -> list:
         """Returns Groq models in fallback priority order."""
-        return [
-            self.GROQ_MODEL_PRIMARY,
-            self.GROQ_MODEL_FALLBACK1,
-            self.GROQ_MODEL_FALLBACK2,
-        ]
+        return list(dict.fromkeys(m for m in (self.GROQ_MODEL_PRIMARY, self.GROQ_MODEL_FALLBACK1, self.GROQ_MODEL_FALLBACK2) if m))
 
     # -----------------------------------------------------------------------
     # OLLAMA — Local Fallback LLMs
@@ -285,4 +281,5 @@ class Config:
 # SINGLETON INSTANCE — import this everywhere
 # ---------------------------------------------------------------------------
 config = Config()
+
 
