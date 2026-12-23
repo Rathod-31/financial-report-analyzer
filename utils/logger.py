@@ -65,28 +65,18 @@ class StructuredFormatter(logging.Formatter):
         timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
         level = record.levelname
         module = record.name
-        message = record.getMessage()
-
-        # Collect extra fields — skip reserved keys and private attrs
-        extra_parts = []
-        for key, value in record.__dict__.items():
-            if key in _RESERVED_LOG_KEYS:
-                continue
-            if key.startswith("_"):
-                continue
-            extra_parts.append(f"{key}={value}")
-
-        extra_str = " | " + " ".join(extra_parts) if extra_parts else ""
-
-        # Exception info
-        exc_str = ""
-        if record.exc_info:
-            exc_str = f"\n  EXCEPTION: {self.formatException(record.exc_info)}"
-
-        return (
-            f"[{timestamp}] [{level:<8}] [{module}] "
-            f"{message}{extra_str}{exc_str}"
-        )
+        # Legacy callers sometimes interpolate filenames, queries, extracts or
+        # exception content into messages. Emit only the code location and
+        # allowlisted numeric operational counters; never user content or keys.
+        allowed = {"latency_ms", "duration_ms", "count", "chunk_count", "documents",
+                   "pages_extracted", "pages_failed", "files", "indexed", "new_chunks",
+                   "dimension", "attempt", "raw_results", "after_threshold"}
+        fields = [
+            f"{key}={value}" for key, value in record.__dict__.items()
+            if key in allowed and isinstance(value, (int, float, bool))
+        ]
+        suffix = " | " + " ".join(fields) if fields else ""
+        return f"[{timestamp}] [{level:<8}] [{module}] {record.funcName}:{record.lineno}{suffix}"
 
 
 # ---------------------------------------------------------------------------
@@ -220,16 +210,7 @@ def get_logger(name: str) -> logging.Logger:
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)
 
-    # File handler
-    try:
-        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
-        file_handler = logging.FileHandler(str(LOG_FILE), encoding="utf-8")
-        file_handler.setLevel(level)
-        file_handler.setFormatter(formatter)
-        logger.addHandler(file_handler)
-    except Exception as e:
-        logger.warning(f"Could not create log file handler: {e}")
-
+    # No application file logs; host-level console retention is not controlled here.
     # Prevent propagation to root logger
     logger.propagate = False
 
@@ -272,4 +253,5 @@ def log_latency(logger: logging.Logger, operation: str):
                 latency_ms=round(elapsed_ms, 2),
             )
         )
+
 
