@@ -26,6 +26,11 @@ MAX_DOCUMENTS = 5
 MAX_PAGES = 150
 MAX_TEXT = 400_000
 MAX_CONTEXT = 12_000
+
+
+class DocumentError(ValueError):
+    """A safe, user-facing document validation error."""
+
 INSUFFICIENT = "Insufficient information in the selected reports. Try naming the company, financial metric and year, or upload another report."
 MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 STOP = set("""a an the of on at with in is was were are be been to for as and or by from it its what which who how when where why did does do can could would should please show give tell me us find about calculate report reports financial annual fiscal year years fy amount value total actual synthetic demo sample corporation corp company inc limited ltd document documents page pages cite source sources unit units million millions billion billions usd dollars percent percentage between versus vs compare comparison change growth difference increased decreased increase decrease net gross main key major important primary summary explain describe overview""".split())
@@ -134,9 +139,9 @@ def extract_document(name: str, data: bytes) -> Document:
     """Parse a bounded PDF from memory; preserve table headers and page numbers."""
     name = name.replace("\\", "/").rsplit("/", 1)[-1]
     if not name.lower().endswith(".pdf") or b"%PDF-" not in data[:1024]:
-        raise ValueError("Please choose a valid PDF file.")
+        raise DocumentError("Please choose a valid PDF file.")
     if len(data) > MAX_FILE_BYTES:
-        raise ValueError("PDF exceeds the 10 MB limit.")
+        raise DocumentError("PDF exceeds the 10 MB limit.")
     passages, facts, warnings = [], [], []
     first_text = ""
     total_chars = 0
@@ -175,16 +180,13 @@ def extract_document(name: str, data: bytes) -> Document:
                         continue
                     facts.append(Fact(name, i, row[0], years[0], val, unit_of(row[0], header[j], val), evidence))
         if total_chars > MAX_TEXT:
-            raise ValueError("Report contains too much extractable text. Upload a smaller report.")
-
-    class LimitError(ValueError):
-        pass
+            raise DocumentError("Report contains too much extractable text. Upload a smaller report.")
 
     try:
         with pdfplumber.open(BytesIO(data)) as pdf:
             pages = len(pdf.pages)
             if pages > MAX_PAGES:
-                raise LimitError(f"Report exceeds {MAX_PAGES} pages.")
+                raise DocumentError(f"Report exceeds {MAX_PAGES} pages.")
             for i, page in enumerate(pdf.pages, 1):
                 try:
                     text = page.extract_text() or ""
@@ -197,7 +199,7 @@ def extract_document(name: str, data: bytes) -> Document:
                     warnings.append(f"Page {i}: text extraction unavailable.")
                     continue
                 add_page(i, text, tables)
-    except (LimitError, ValueError):
+    except DocumentError:
         raise
     except Exception:
         # Parser failure only. PyPDF fallback cannot recreate table structure.
@@ -207,7 +209,7 @@ def extract_document(name: str, data: bytes) -> Document:
         try:
             reader = PdfReader(BytesIO(data))
             if reader.is_encrypted or len(reader.pages) > MAX_PAGES:
-                raise ValueError("Encrypted or oversized PDFs are not supported.")
+                raise DocumentError("Encrypted or oversized PDFs are not supported.")
             pages = len(reader.pages)
             for i, page in enumerate(reader.pages, 1):
                 try:
@@ -217,12 +219,12 @@ def extract_document(name: str, data: bytes) -> Document:
                     continue
                 add_page(i, text, [])
             warnings.append("Used PyPDF text fallback; structured tables unavailable.")
-        except ValueError:
+        except DocumentError:
             raise
         except Exception:
-            raise ValueError("Could not read this PDF. Check that it is valid and not password-protected.") from None
+            raise DocumentError("Could not read this PDF. Check that it is valid and not password-protected.") from None
     if not passages:
-        raise ValueError("No selectable text was found. Scanned images need OCR before upload.")
+        raise DocumentError("No selectable text was found. Scanned images need OCR before upload.")
     identity = set(words(name.rsplit(".", 1)[0].replace("_", " "))) | set(words(first_text.splitlines()[0] if first_text else ""))
     identity -= STOP
     return Document(name, sha256(data).hexdigest(), passages, facts, pages, identity, warnings)
@@ -409,9 +411,9 @@ class SessionAnalyzer:
                 pass
         # No invented narrative or numeric calculation when a model is unavailable.
         snippets = [Citation(p.source, p.page, p.text) for p in context[:3]]
-        lines = ["**Retrieved evidence (not an AI-generated answer).** Review these excerpts to answer your question; they may not contain the requested information."]
+        lines = ["Retrieved evidence (not an AI-generated answer). Review these excerpts to answer your question; they may not contain the requested information."]
         for i, c in enumerate(snippets, 1):
-            lines.append(f"**[{i}] Page {c.page}** — {c.excerpt}")
+            lines.append(f"[{i}] Page {c.page} — {c.excerpt}")
         return Answer("\n\n".join(lines), "Evidence retrieval", snippets, len(context))
 
 

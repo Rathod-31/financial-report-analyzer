@@ -1,0 +1,40 @@
+"""Optional real-browser smoke; run the app on port 8505 first."""
+from playwright.sync_api import sync_playwright, expect
+from pathlib import Path
+import os
+ROOT = Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
+(ROOT / "docs/screenshots").mkdir(parents=True, exist_ok=True)
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE") or None,headless=True,args=["--no-sandbox","--disable-dev-shm-usage","--no-proxy-server"])
+    c=browser.new_context(viewport={"width":1440,"height":1060},device_scale_factor=1)
+    page=c.new_page()
+    page.goto("http://127.0.0.1:8505",wait_until="domcontentloaded")
+    expect(page.get_by_text("Turn financial reports",exact=False)).to_be_visible(timeout=30000)
+    link=page.get_by_role("link",name="View on GitHub")
+    expect(link).to_have_attribute("href","https://github.com/Rathod-31/financial-report-analyzer")
+    page.screenshot(path="docs/screenshots/landing.png",full_page=True,animations="disabled")
+    page.get_by_role("button",name="Try sample report").click()
+    expect(page.get_by_role("button",name="What was total revenue in 2023?")).to_be_visible(timeout=30000)
+    page.get_by_role("button",name="What was total revenue in 2023?").click()
+    expect(page.get_by_text("Total Revenue ($M) — FY 2023: $28,500",exact=False)).to_be_visible(timeout=30000)
+    page.screenshot(path="docs/screenshots/analyzer.png",full_page=True,animations="disabled")
+    page.get_by_role("button",name="What was net income in 2023?").click()
+    expect(page.get_by_text("Net Income ($M) — FY 2023: $850",exact=False)).to_be_visible(timeout=30000)
+    page.get_by_role("button",name="Compare revenue in 2022 vs 2023").click()
+    expect(page.get_by_text("+1,300.00",exact=False)).to_be_visible(timeout=30000)
+    # Fresh browser context has no knowledge of the first user's demo.
+    c2=browser.new_context(viewport={"width":1440,"height":1000})
+    page2=c2.new_page(); page2.goto("http://127.0.0.1:8505")
+    page2.get_by_role("button",name="Analyze your PDFs").click(timeout=30000)
+    expect(page2.get_by_text("Load the sample report or upload a PDF",exact=False)).to_be_visible(timeout=30000)
+    page2.locator('input[type="file"]').set_input_files(str(ROOT/"data/retailplus_2023.pdf"))
+    page2.get_by_role("button",name="Index selected PDFs").click(timeout=30000)
+    expect(page2.get_by_role("button",name="What was total revenue in 2023?")).to_be_visible(timeout=30000)
+    page2.get_by_role("button",name="What was total revenue in 2023?").click()
+    expect(page2.get_by_text("Total Revenue ($M) — FY 2023: $28,500",exact=False)).to_be_visible(timeout=30000)
+    page2.get_by_role("button",name="Clear session documents & chat").click()
+    expect(page2.get_by_text("Load the sample report or upload a PDF",exact=False)).to_be_visible(timeout=30000)
+    expect(page.get_by_text("+1,300.00",exact=False)).to_be_visible()
+    browser.close()
+    print("Browser smoke passed: landing link, demo, revenue, net income, comparison, independent session, upload, query, reset.")

@@ -179,6 +179,7 @@ class StreamlitSmoke(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
         a = AppTest.from_file(str(ROOT/"app/streamlit_app.py"), default_timeout=30).run()
         self.assertFalse(a.exception)
+        self.assertFalse(a.error)
         self.assertTrue(any(b.key == "try_demo" for b in a.button))
         a.button(key="try_demo").click().run()
         self.assertFalse(a.exception)
@@ -187,7 +188,7 @@ class StreamlitSmoke(unittest.TestCase):
         self.assertTrue(any("28,500" in m.value for m in a.markdown))
         a.button(key="query_1").click().run()
         self.assertFalse(a.exception)
-        self.assertTrue(any("$850" in m.value for m in a.markdown))
+        self.assertTrue(any("850" in m.value for m in a.markdown))
         b = AppTest.from_file(str(ROOT/"app/streamlit_app.py"), default_timeout=30).run()
         b.button(key="open_analyzer").click().run()
         self.assertFalse(b.exception)

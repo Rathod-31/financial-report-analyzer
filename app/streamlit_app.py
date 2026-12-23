@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 import time
+import tomllib
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,10 +46,17 @@ def setting(name, default=""):
     value = os.getenv(name)
     if value:
         return value
-    try:
-        return str(st.secrets.get(name, default))
-    except Exception:
-        return default
+    # Reading st.secrets when no file exists can emit a red error element in
+    # Streamlit 1.40 even when caught. Read only configured local TOML files.
+    for path in (ROOT / ".streamlit" / "secrets.toml", Path.home() / ".streamlit" / "secrets.toml"):
+        try:
+            with path.open("rb") as handle:
+                value = tomllib.load(handle).get(name)
+            if isinstance(value, (str, bool, int, float)):
+                return str(value)
+        except (OSError, ValueError):
+            continue
+    return default
 
 
 @st.cache_resource(show_spinner=False)
@@ -195,7 +203,11 @@ def sidebar():
 
 def render_answer(answer, elapsed=None):
     st.caption(answer.mode + (f" · {elapsed:.2f}s" if elapsed is not None else ""))
-    st.markdown(answer.text)
+    if answer.mode == "Exact table lookup":
+        st.markdown(answer.text.replace("$", r"\$"))
+    else:
+        # Treat arbitrary retrieved/model text as text, not embedded media or HTML.
+        st.text(answer.text)
     if answer.citations:
         with st.expander(f"Source evidence ({len(answer.citations)})", expanded=answer.mode == "Exact table lookup"):
             for i, c in enumerate(answer.citations, 1):
