@@ -14,9 +14,9 @@ An interactive financial analysis chatbot with automatic general/document questi
 
 [**Launch the demo**](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/) · [Features](#key-capabilities) · [Architecture](#architecture) · [Local setup](#local-setup) · [Validation](#validation)
 
-[![Live Financial Report Analyzer — revenue comparison with source evidence from PDF page 2](docs/screenshots/live-comparison.jpg)](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/)
+[![Financial Report Analyzer — two-company revenue and net income comparison](docs/screenshots/multi-report-comparison.jpg)](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/)
 
-*Application screenshot from the previous deployed version. Click the screenshot or the Live Application button to open the current version.*
+*Current multi-report workspace captured from the tested local build. Click the screenshot or the Live Application button to open the deployment.*
 
 </div>
 
@@ -39,9 +39,9 @@ Financial analysts often spend hours searching annual reports for revenue, profi
 2. Ask **Compare revenue in 2022 vs 2023** or choose one of the quick questions.
 3. Expand **Source evidence** to inspect the PDF page and original table row.
 
-[![Live application overview with the included sample report and document-analysis entry point](docs/screenshots/live-landing.jpg)](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/)
+[![Live application overview with the included sample report and document-analysis entry point](docs/screenshots/current-landing.jpg)](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/)
 
-*Live app overview — click the image to launch the application. Screenshots show the earlier deployed Streamlit app, not mockups.*
+*Live app overview — click the image to launch the application. Screenshot captured on the updated live Streamlit application, not a mockup.*
 
 ### General and multi-report chat
 
