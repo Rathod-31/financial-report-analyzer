@@ -42,6 +42,14 @@ Compare companies across annual reports, check the page behind each figure, or a
 
 *Streamlit landing page captured from the deployment. Click to open the app.*
 
+### Ask about other PDFs
+
+Upload a text-based resume, lease or invoice, click **Index selected PDFs**, and check **Search within**. Use **Auto** or choose **Reports** to restrict answers to the selected files.
+
+- Ask **What is my phone number?** or **What email address is listed?** Direct contact lookups run on the app server and cite the PDF page. They detect common formats and can miss unusual layouts. Check the original before attributing a number to a person.
+- Try **What are my skills?** or **What is the notice period?** With AI disabled, open-ended questions show relevant excerpts.
+- Choose **Local only** before asking about personal data. The hosted app still processes uploads on its server. Use synthetic or redacted files for testing. Scanned images need OCR first.
+
 ### General and multi-report chat
 
 - **Auto** routes general explanations separately from report-specific questions.

@@ -296,6 +296,75 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(len(list(g.generate_stream("Revenue", chunks[:1]))),1)
 
 
+class DocumentChatTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = SessionAnalyzer()
+        self.add("alex_resume.pdf", "Alex Doe | +91 98765 43210 | alex@example.org",
+                 "Skills: Python and SQL", "Education: BEng")
+
+    def add(self, name, *lines):
+        from reportlab.pdfgen.canvas import Canvas
+        from io import BytesIO
+        buf = BytesIO()
+        canvas = Canvas(buf)
+        for i, line in enumerate(lines):
+            canvas.drawString(55, 700 - i * 22, line)
+        canvas.save()
+        self.engine.add(name, buf.getvalue())
+
+    def test_direct_contact_requests_stay_local(self):
+        from unittest.mock import Mock
+        cloud = Mock()
+        for q in ["phone number", "What is my mobile number?", "contact no batao", "resume ka phone number kya hai?"]:
+            a = self.engine.ask(q, provider=cloud, general_provider=cloud)
+            self.assertIn("+91 98765 43210", a.text)
+            self.assertEqual(a.citations, [Citation("alex_resume.pdf", 1, "+91 98765 43210")])
+            self.assertNotIn("alex@", a.text)
+        cloud.assert_not_called()
+
+    def test_contact_details_and_pdf_selection(self):
+        self.add("jane.pdf", "Jane Roe", "Phone: (202) 555-0142", "Email: jane@example.org")
+        a = self.engine.ask("contact details", ["jane.pdf"])
+        self.assertIn("(202) 555-0142", a.text)
+        self.assertIn("jane@example.org", a.text)
+        self.assertNotIn("alex", a.text)
+        self.assertEqual(self.engine.ask("What is Alex's email?").citations[0].excerpt, "alex@example.org")
+        self.assertEqual(len(self.engine.ask("phone numbers").citations), 2)
+
+    def test_missing_phone(self):
+        self.add("invoice.pdf", "Invoice: 9876543210", "Date: 2025-01-02", "billing@example.org")
+        a = self.engine.ask("phone number", ["invoice.pdf"])
+        self.assertFalse(a.citations)
+        self.assertIn("not found", a.text)
+
+    def test_nonfinancial_pdf(self):
+        self.add("lease.pdf", "Notice period: thirty days", "Rent is due on Monday.")
+        for q, expected in [("What is the notice period?", "thirty days"),
+                            ("What are my skills?", "Python"), ("Summarize this resume", "BEng"),
+                            ("What are the key points?", "Monday")]:
+            a = self.engine.ask(q)
+            self.assertEqual(a.scope, "Reports")
+            self.assertIn(expected, a.text)
+
+    def test_resume_chat_ui(self):
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_file(str(ROOT/"app/streamlit_app.py"), default_timeout=30).run()
+        app.session_state["analyzer"] = self.engine
+        app.session_state["selection"] = ["alex_resume.pdf"]
+        app.button(key="open_analyzer").click().run()
+        app.chat_input[0].set_value("What is my phone number?").run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("+91 98765 43210" in t.value for t in app.text))
+        self.assertTrue(any("alex_resume.pdf · PDF page 1" in t.value for t in app.text))
+
+    def test_general_remains_independent(self):
+        for q, scope in [("phone number", "General"), ("What is a mobile phone?", "Auto"),
+                         ("Explain Python", "Auto")]:
+            a = self.engine.ask(q, scope=scope)
+            self.assertEqual(a.scope, "General")
+            self.assertFalse(a.citations)
+
+
 class StreamlitSmoke(unittest.TestCase):
     def test_landing_demo_questions_and_session_isolation(self):
         from streamlit.testing.v1 import AppTest
