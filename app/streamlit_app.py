@@ -104,7 +104,7 @@ def landing():
     st.markdown("""
     <div class="hero"><div class="kicker">DOCUMENT INTELLIGENCE · RETRIEVAL-AUGMENTED GENERATION</div>
       <h1>Turn financial reports<br>into meaningful insights.</h1>
-      <p>Upload annual reports, retrieve their evidence, and ask natural-language questions.
+      <p>Ask questions about annual reports, resumes and other text-based PDFs.
       Analyze multiple reports, compare financial performance and ask general finance questions in one chat.</p>
     </div>
     """, unsafe_allow_html=True)
@@ -132,7 +132,7 @@ def landing():
     with two:
         st.subheader("How it works")
         st.markdown("1. Load a synthetic demo or upload a text-based PDF.\n2. Search page-local text and structured table rows.\n3. Review exact values or relevant excerpts, including source pages.")
-    st.caption("Portfolio demonstration · Verify AI output against original financial reports. No live market data. · v1.2.1")
+    st.caption("Portfolio demonstration · Verify AI output against original financial reports. No live market data. · v1.3.0")
 
 
 def sidebar():
@@ -144,7 +144,7 @@ def sidebar():
         st.divider()
         st.markdown("#### Source documents")
         st.caption("Session only · up to 5 PDFs · 10 MB each · 150 pages per file")
-        files = st.file_uploader("Upload text-based PDF reports", type=["pdf"], accept_multiple_files=True, key=f"upload_{st.session_state.upload_epoch}")
+        files = st.file_uploader("Upload text-based PDFs (reports, resumes, contracts)", type=["pdf"], accept_multiple_files=True, key=f"upload_{st.session_state.upload_epoch}")
         if st.button("Index selected PDFs", type="primary", disabled=not files, use_container_width=True):
             notices = []
             for f in files[:MAX_DOCUMENTS]:
@@ -220,13 +220,13 @@ def render_answer(answer, elapsed=None):
 def analyzer():
     allow_ai, use_semantic = sidebar()
     st.title("Financial Report Analyzer")
-    st.caption("Research workspace / ask questions with traceable evidence · v1.2.1")
+    st.caption("Research workspace / ask questions with traceable evidence · v1.3.0")
     for level, message in st.session_state.flash:
         getattr(st, level)(message)
     st.session_state.flash = []
     docs = list(engine.documents.values())
     metrics = st.columns(3)
-    metrics[0].metric("Reports", len(docs))
+    metrics[0].metric("PDFs", len(docs))
     metrics[1].metric("PDF pages", sum(d.pages for d in docs))
     metrics[2].metric("Indexed passages", sum(len(d.passages) for d in docs))
     scope = st.radio("Question source", ["Auto", "Reports", "General"], horizontal=True, key="question_scope",
@@ -240,13 +240,15 @@ def analyzer():
         st.info("You can ask general questions now. Upload PDFs or load the sample for cited document analysis.")
         st.button("Load RetailPlus sample", type="secondary", on_click=load_demo)
     if allow_ai:
-        st.caption("AI mode: submitting sends your question to Groq. In report mode, only retrieved excerpts are included. General mode never receives uploaded PDF contents. Switch to Local only in the sidebar before asking if needed.")
+        st.caption("AI mode may send your question and retrieved excerpts to Groq. Direct phone and email lookups in selected PDFs run locally. General mode never receives uploaded PDF contents. Switch to Local only in the sidebar before asking if needed.")
     else:
         st.caption("Local mode: deterministic calculations and evidence retrieval; limited general reference answers.")
     st.markdown("#### Suggested questions")
     columns=st.columns(3)
     examples = (["What was total revenue in 2023?", "What was net income in 2023?", "Compare revenue in 2022 vs 2023"] if docs and scope!="General"
                 else ["What is EBITDA?", "Explain working capital", "What is a balance sheet?"])
+    if selection and scope != "General" and not any(engine.documents[n].facts for n in selection):
+        examples = ["Summarize this document", "What contact details are listed?", "What are the key points?"]
     question=None
     for i,q in enumerate(examples):
         with columns[i]:
@@ -261,7 +263,7 @@ def analyzer():
             st.write(msg["question"])
         with st.chat_message("assistant"):
             render_answer(msg["answer"], msg["elapsed"])
-    entered = st.chat_input("Ask a general question or analyze your reports", max_chars=1000)
+    entered = st.chat_input("Ask a general question or search your PDFs", max_chars=1000)
     question = entered or question
     if question:
         with st.chat_message("user"):
