@@ -4,7 +4,7 @@
 
 **From long financial PDFs to answers you can trace back to the source.**
 
-An interactive financial analysis chatbot with automatic general/document question routing, multi-report comparison, retrieval-augmented generation (RAG), deterministic calculations and page-level citations.
+Compare companies across annual reports, check the page behind each figure, or ask a finance question without uploading a PDF.
 
 [![Open live application](https://img.shields.io/badge/OPEN%20LIVE%20APPLICATION-Streamlit-6D4AD6?style=for-the-badge&logo=streamlit&logoColor=white)](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/)
 
@@ -12,7 +12,7 @@ An interactive financial analysis chatbot with automatic general/document questi
 [![CI](https://github.com/Rathod-31/financial-report-analyzer/actions/workflows/financial-analyzer-ci.yml/badge.svg)](https://github.com/Rathod-31/financial-report-analyzer/actions/workflows/financial-analyzer-ci.yml)
 [![License MIT](https://img.shields.io/badge/License-MIT-8B5CF6)](LICENSE)
 
-[**Launch the demo**](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/) · [Features](#key-capabilities) · [Architecture](#architecture) · [Local setup](#local-setup) · [Validation](#validation)
+[**Launch the demo**](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/) · [Two-report demo](#two-report-demo) · [Features](#key-capabilities) · [Architecture](#architecture) · [Local setup](#local-setup) · [Validation](#validation)
 
 [![Financial Report Analyzer — two-company revenue and net income comparison](docs/screenshots/multi-report-comparison.jpg)](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/)
 
@@ -20,28 +20,27 @@ An interactive financial analysis chatbot with automatic general/document questi
 
 </div>
 
-## Project overview
+## Two-report demo
 
-Financial analysts often spend hours searching annual reports for revenue, profit, risk disclosures and year-over-year changes. A general-purpose AI chatbot may return plausible but unsupported numbers. This project tackles both problems by making financial PDFs searchable and returning answers with document names, page numbers and supporting excerpts.
+**Which company earned more despite lower sales?** In these synthetic FY2023 reports, TechCorp earned **$1.6 billion more** in net income than RetailPlus on **$16 billion less** in revenue.
 
-| Business problem | Engineering solution |
-|---|---|
-| Finding the right figure in a long report | Structured table extraction with fiscal-year-aware lookup |
-| Comparing metrics across years | Exact cell matching and decimal arithmetic |
-| Finding explanatory passages | Hybrid keyword and vector retrieval with rank fusion |
-| Unsupported or ungrounded AI responses | Citation and number checks, plus a labelled evidence fallback |
+| Sample report | Revenue (USD millions) | Net income (USD millions) | Source |
+|---|---:|---:|---|
+| [TechCorp](data/techcorp_2023.pdf) | 12,500 | 2,450 | Executive summary, p. 2 |
+| [RetailPlus](data/retailplus_2023.pdf) | 28,500 | 850 | Executive summary, p. 2 |
 
-## Try the live demo
+1. Download [TechCorp PDF](https://github.com/Rathod-31/financial-report-analyzer/raw/refs/heads/main/data/techcorp_2023.pdf) and [RetailPlus PDF](https://github.com/Rathod-31/financial-report-analyzer/raw/refs/heads/main/data/retailplus_2023.pdf).
+2. [Launch the app](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/), choose **Open chat workspace**, upload both files and click **Index selected PDFs**.
+3. In **Reports**, keep both files selected and ask **Compare revenue and net income for TechCorp and RetailPlus in 2023**.
+4. Expand **Source evidence** to check the figures. Then ask **Compare the biggest business risks and future outlook for RetailPlus and TechCorp.** Check the risk disclosures on page 6 and management guidance on page 7 of each report. If AI synthesis is unavailable or fails validation, the app shows excerpts.
 
-**[Open Financial Report Analyzer](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/)** — no user API key required. Start with general chat or analyze the bundled sample or your own reports.
+**No files handy?** Choose **Try sample report** for a single report, or open the workspace and ask **How does depreciation differ from amortization?** in **General** mode with AI enabled.
 
-1. Select **Try sample report** on the overview screen.
-2. Ask **Compare revenue in 2022 vs 2023** or choose one of the quick questions.
-3. Expand **Source evidence** to inspect the PDF page and original table row.
+> **Privacy** — AI assistant may send your question and relevant excerpts to Groq. Choose **Local only** before asking to keep processing on the app server. Use public or synthetic reports on the hosted demo.
 
 [![Live application overview with the included sample report and document-analysis entry point](docs/screenshots/current-landing.jpg)](https://financial-report-analyzer-cuwt4zgmy7gm8zdpw7h5xn.streamlit.app/)
 
-*Live app overview — click the image to launch the application. Screenshot captured on the updated live Streamlit application, not a mockup.*
+*Streamlit landing page captured from the deployment. Click to open the app.*
 
 ### General and multi-report chat
 
@@ -67,6 +66,8 @@ Verified with the included [synthetic RetailPlus FY2023 report](data/retailplus_
 
 ## Key capabilities
 
+Explore the [Streamlit interface](app/streamlit_app.py), [retrieval and answer engine](app/session_engine.py) and [regression tests](tests/test_session_analyzer.py). The engine uses retrieval-augmented generation (RAG) for open-ended report questions and direct table lookups for supported financial metrics.
+
 - **PDF ingestion:** PDFPlumber text and table extraction, PyPDF text fallback, size and page limits, clear errors for unextractable files.
 - **Hybrid retrieval:** BM25 keyword ranking and local TF-IDF vector similarity with reciprocal rank fusion; balanced per-document ranking, query expansion, optional BGE embeddings and BGE cross-encoder reranking.
 - **Financial table intelligence:** Keep each row with its column headers, find exact year-specific values for multiple metrics and reports, preserve source units, compare and rank like-for-like figures, and calculate supported ratios, working capital and year-over-year changes using decimal arithmetic.
@@ -85,7 +86,7 @@ flowchart TD
     E -->|Yes| T["Multi-report & multi-metric analysis"]
     E -->|No| H["BM25 + TF-IDF · per-report rank fusion"]
     H --> L{"AI available?"}
-    L -->|Yes| A["Groq synthesis · citation/quote/number checks"]
+    L -->|Yes| A["Groq synthesis · source ID and number checks"]
     L -->|No or failure| F["Labelled local source excerpts"]
     A -->|Invalid response| F
     A -->|Validated| C["Document answer with page evidence"]
